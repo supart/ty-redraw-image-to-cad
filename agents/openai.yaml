@@ -1,0 +1,4 @@
+interface:
+  display_name: "TY 图转 CAD 专业重绘"
+  short_description: "后台重绘建筑平面、立面和剖面为可编辑 DWG；需要天正原生墙窗时验证洞口联动"
+  default_prompt: "请用 $ty-redraw-image-to-cad 的后台工作流处理 PDF、JPG 或 PNG。先识别平面、立面或剖面，校准后独立复核，按图重建可见构件和实测尺寸，交付 DWG 和读回生成的同名 PDF。若明确要求天正原生墙窗或参考图的原生对象，请按样板验证编辑联动后出图。"

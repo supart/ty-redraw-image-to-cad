@@ -1,0 +1,20 @@
+# Do not publish real drawings or generated conversion artifacts.
+*.dwg
+*.dxf
+*.bak
+*.sv$
+*.dwl
+*.dwl2
+*.pdf
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.bmp
+*.png
+!assets/
+!assets/cover.png
+__pycache__/
+*.py[cod]
+.env
+.env.*

@@ -1,0 +1,63 @@
+<div align="center">
+  <img src="assets/cover.png" alt="TY CAD drafting skill cover with a fictional architectural section" width="100%">
+</div>
+
+# TY 建筑 CAD 绘图技能
+
+**版本 1.0.0 · MIT License · 中文为主 / English below**
+
+> 本项目整理了一套面向 Codex 技能环境的建筑 CAD 工作规则，覆盖天正建筑绘图、扫描建筑图转绘、CAD 对象核验和 PDF 出图。封面建筑为虚构示意，仓库只分享技能说明与通用工具，不含真实工程图纸、项目 DWG/PDF、客户数据或转绘审计资料。
+
+## 虚构项目简介
+
+设想一个名为「TY 建筑绘图工作台」的虚构 CAD 协作项目。设计人员使用天正建筑和 AutoCAD，按照轴网、柱墙、门窗、房间、尺寸、标高及立剖面的工作顺序组织图纸。遇到扫描稿或图片时，先按已知尺寸校准，再重建可编辑几何，并通过 DWG 复开、独立 DXF 检查和 PDF 打印来验证交付结果。
+
+这段简介只用于说明技能覆盖的场景，名称和建筑均为虚构，不代表实际公司、工程或可直接施工的设计成果。
+
+## 技能内容
+
+- 天正建筑绘图规则，包括轴网定位、墙柱门窗、房间、尺寸、标高与立剖面表达。
+- 从 PDF、JPG、PNG 和扫描图重建可编辑建筑 CAD 的工作流程。
+- Python 辅助工具，用于等比校准、DXF 静态审计和交付清单校验。
+- 合成回归用例，用于检查工具行为，不含真实项目数据。
+
+## 使用
+
+将 `ty-redraw-image-to-cad` 目录放进 Codex 的技能目录。重启或重新加载技能列表后，可显式调用：
+
+```text
+$ty-redraw-image-to-cad
+```
+
+例如：
+
+> 使用 `$ty-redraw-image-to-cad`，按天正建筑绘图规则绘制这张建筑立面图，保留可编辑对象并核对尺寸、标注和出图效果。
+
+用于图纸转绘时，明确图种、尺寸依据、交付格式和待核问题。技能会区分原生天正对象与普通 CAD 实体，并按任务要求进行保存复开和打印检查。
+
+## 工具环境
+
+Python 3.10 或更新版本。`audit_dxf.py` 与工具测试依赖 `ezdxf`。CAD/天正宿主、字体、打印机配置应由使用者按目标机器准备。详细命令、输入输出字段和限制见 [`references/tool-contracts.md`](references/tool-contracts.md)。
+
+```sh
+python -m pip install ezdxf
+python -B scripts/test_tools.py --work-dir ./test-output
+python -B scripts/calibrate.py controls.json --out calibration.json
+python -B scripts/audit_dxf.py readback.dxf --checks checks.json --out audit.json
+```
+
+校准和审计命令需要使用者提供相应输入 JSON 和 DXF。校验脚本不会替代 CAD 宿主对 DWG、天正对象或打印效果的实际验收。
+
+## 版本与许可
+
+当前版本为 **1.0.0**，见 [`VERSION`](VERSION) 与 [`CHANGELOG.md`](CHANGELOG.md)。技能及文档按 MIT License 发布。Python 工具依赖由运行者安装，第三方软件及字体按各自许可使用。
+
+---
+
+## English
+
+**TY Architectural CAD Drafting Skill** is a Codex skill for Tianzheng architectural drafting, image-to-CAD redraws, CAD readback checks, and PDF plotting. Version **1.0.0**, released under the MIT License.
+
+The repository contains reusable instructions, generic helper scripts, synthetic tests, and original cover artwork. It does not contain real project drawings, customer data, source DWG/PDF files, or project audit records. The building in the cover and the “TY Architectural Drafting Workbench” scenario above are fictional illustrations.
+
+Install the `ty-redraw-image-to-cad` directory in your Codex skills folder, then invoke `$ty-redraw-image-to-cad`. Read [`references/tianzheng-architectural-drafting.md`](references/tianzheng-architectural-drafting.md) for the drafting workflow. DXF checks do not replace reopening the final DWG in the intended Tianzheng/CAD host and reviewing its printed PDF.
