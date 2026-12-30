@@ -4,7 +4,7 @@
 
 # TY 建筑 CAD 绘图技能
 
-**版本 1.0.2 · MIT License · 中文为主 / English below**
+**版本 1.0.3 · MIT License · 中文为主 / English below**
 
 > 本项目整理了一套面向 Codex 技能环境的建筑 CAD 工作规则，覆盖天正建筑绘图、扫描建筑图转绘、彩色总平面边线提炼、CAD 对象核验和 PDF 出图。封面建筑为虚构示意，仓库只分享技能说明与通用工具，不含真实工程图纸、项目 DWG/PDF、客户数据或转绘审计资料。
 
@@ -19,6 +19,7 @@
 - 天正建筑绘图规则，包括轴网定位、墙柱门窗、房间、尺寸、标高与立剖面表达。
 - 从 PDF、JPG、PNG 和扫描图重建可编辑建筑 CAD 的工作流程，覆盖平面、立面、剖面和总平面。
 - 彩色总平面先做边线提炼，处理颜色区域边界、停车位、车道线、路缘、箭头、铺装和绿化边界；净图取消色块填充，遮罩边缘和噪声进入待核记录。
+- 道路曲线按连续边界链重建，重点复核弯道、路口和入口；拟合只用于表达可见线位，不将像素处理容差当作几何精度。
 - 总平面场地边界、道路、绿地、水体和入口的分层，以及低清尺寸的独立复核与待核记录规则。
 - Python 辅助工具，用于等比校准、DXF 静态审计和交付清单校验。
 - 合成回归用例，用于检查工具行为，不含真实项目数据。
@@ -52,13 +53,13 @@ python -B scripts/audit_dxf.py readback.dxf --checks checks.json --out audit.jso
 
 ## 版本与许可
 
-当前版本为 **1.0.2**，见 [`VERSION`](VERSION) 与 [`CHANGELOG.md`](CHANGELOG.md)。技能及文档按 MIT License 发布。Python 工具依赖由运行者安装，第三方软件及字体按各自许可使用。
+当前版本为 **1.0.3**，见 [`VERSION`](VERSION) 与 [`CHANGELOG.md`](CHANGELOG.md)。技能及文档按 MIT License 发布。Python 工具依赖由运行者安装，第三方软件及字体按各自许可使用。
 
 ---
 
 ## English
 
-**TY Architectural CAD Drafting Skill** is a Codex skill for Tianzheng architectural drafting, image-to-CAD redraws, color site plan linework extraction, CAD readback checks, and PDF plotting. Version **1.0.2**, released under the MIT License.
+**TY Architectural CAD Drafting Skill** is a Codex skill for Tianzheng architectural drafting, image-to-CAD redraws, color site plan linework extraction, CAD readback checks, and PDF plotting. Version **1.0.3**, released under the MIT License. Site-plan guidance covers road-edge curve tracing, junction review, and cautious fitting against visible source evidence.
 
 The repository contains reusable instructions, generic helper scripts, synthetic tests, and original cover artwork. It does not contain real project drawings, customer data, source DWG/PDF files, or project audit records. The building in the cover and the “TY Architectural Drafting Workbench” scenario above are fictional illustrations.
 
