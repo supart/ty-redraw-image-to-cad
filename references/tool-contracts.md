@@ -1,6 +1,8 @@
 # 工具契约
 
-Python 3.10+。`audit_dxf.py`、`test_tools.py` 需要环境已有的 `ezdxf`，本次合成测试使用 1.4.5；其余工具只需标准库。依赖不随技能捆绑，不为运行技能自动改全局 Python 或安装软件。复用已验证虚拟环境；已有项目 `.deps` 可通过当前进程的 `PYTHONPATH` 引用，路径由本轮发现，不写死客户路径。使用 `python -B` 可避免写入依赖目录的字节码缓存。
+Python 3.10+。`calibrate.py`、`package_delivery.py` 只需标准库，DXF 工具需要环境已有的 `ezdxf`，本次合成测试使用 1.4.5。依赖不随技能捆绑，不为运行技能自动改全局 Python 或安装软件。复用已验证虚拟环境；已有项目 `.deps` 可通过当前进程的 `PYTHONPATH` 引用，路径由本轮发现，不写死客户路径。使用 `python -B` 可避免写入依赖目录的字节码缓存。
+
+1.1.0 新增几何工具需要 `ezdxf`，读回复核另需 Pillow。具体依赖、参数和输出见 [site-geometry-tool.md](site-geometry-tool.md)、[site-review-tool.md](site-review-tool.md)；可选曲线审计见 [site-curve-tool.md](site-curve-tool.md)。工具不启动 CAD，最终 DWG 的后台保存、独立复开和打印由项目宿主适配脚本执行。
 
 脚本读取输入，JSON 报告写 stdout；`--out` 可另写 UTF-8 JSON，要求父目录已存在且目标文件不存在。输出不覆盖；没有隐式自动 CAD、联网或修改原件。命令退出 0 表示该工具约定的检查/操作完成，1 表示发现候选问题或有未支持检查，2 表示输入/读取/输出错误。退出 0 不等于工程验收。
 
@@ -52,7 +54,7 @@ python -B scripts/audit_dxf.py saved.dxf --tolerance 0.000001 --short-threshold 
 
 扫描所有布局及块定义，匿名 `*D…` 尺寸显示缓存不参与几何扫描。模型/布局颜色需 ByLayer，块允许 ByBlock；显式 true_color/线型/线宽覆盖列候选。块定义检查不等于已展开每个实例，变换、嵌套继承和跨块重叠必须原生检查。
 
-支持 LINE、ARC、CIRCLE、LWPOLYLINE 的零长/短段候选；同层同容器的量化几何键发现重复候选（不按键自动去重，近阈值分桶及部分重合可能漏检）。直线 LWPOLYLINE 做交叉、触碰、回折重叠检查，超过 1000 段或带 bulge 的自交另报未支持，避免耗尽时间。复杂填充、样条、代理和其他图元报告 `skipped_checks`，不是通过。
+支持 LINE、ARC、CIRCLE、LWPOLYLINE 的零长/短段候选；同层同容器的量化几何键发现重复候选（不按键自动去重，近阈值分桶及部分重合可能漏检）。默认对直线 LWPOLYLINE 做交叉、触碰、回折重叠检查，超过 1000 段或带 bulge 的自交另报未支持，避免耗尽时间。可选 `--curve-checks` 扩展部分重合与曲线检查，按其单独预算和报告判断。复杂填充、样条、代理和其他图元仍报告 `skipped_checks`。
 
 普通线性、角度、半径、直径 DIMENSION 从实际定义计算；弧长 ARC_DIMENSION、坐标尺寸等未支持类型明确要求原生读回。量测不使用缓存 group 42 或显示文字。记录非默认 DIMLFAC 与文字覆盖；包含合法前后缀也先列复核项。checks 未列出的尺寸仅扫描本身，不会自动获得源尺寸证明。
 
@@ -91,6 +93,10 @@ python -B scripts/package_delivery.py delivery_manifest.json new_delivery_folder
 
 role 为 `dwg`、`dxf`、`pdf` 或 `audit`。每张至少一个 CAD 和一个 PDF，可只有 DXF 但必须在交付说明中明确未提供 DWG。path 可绝对或相对清单目录；哈希必须为实际 SHA256。不递归打包目录、不把整套源图或临时文件顺手复制。角色与扩展名、基本文件头、非空文件、哈希、源文件复用和目标名称冲突会被检查；文件头符合不证明文件内容有效。
 
+1.1.0 另支持 `overlay` 和 `detail`。前者只接受 PNG/PDF，后者只接受 PDF，均放交付根目录，缺省文件名分别追加 `_overlay`、`_detail`，可用 `variant` 指定名称。`pdf` 专指净图，叠图不能满足净图 PDF 配对要求。
+
+每张可选 `required_roles` 数组，要求列出的角色全部存在，旧清单省略时维持原行为。`required_overlay_formats` 可列 `["png", "pdf"]`，明确检查叠图格式。例如总平面要求 `required_roles: ["dwg", "dxf", "pdf", "overlay", "detail", "audit"]` 并要求两种叠图格式。该检查仅验证文件和声明，不判断图面内容。
+
 输出文件名由 `building_id_title_version[_variant].扩展名` 组成，CAD/PDF 放根目录，audit 附件放 `_audit/id/`，总索引放 `_audit/delivery_index.json`。索引保留来源路径、SHA 与检查状态；可发给设计人的辅助文件需按本轮分享范围选取。工具不从文件名推断楼号，也不自动核实图内标题或检查人的声明。
 
 ## 合成回归
@@ -100,3 +106,5 @@ python -B scripts/test_tools.py --work-dir isolated_new_test_folder
 ```
 
 目录须不存在，结束保留证据和 `test_result.json`。数据全为合成，不读项目图纸、不启动 CAD；合成 PDF 字节夹具仅验证打包，不宣称通过 PDF 阅读/视觉校验。测试结果与原生验收、用户选用分别记录。
+
+新增行为回归分别运行 `test_site_geometry.py`、`test_site_curves.py --work-dir 新目录`、`test_site_review.py --work-dir 新目录` 和 `test_delivery_extras.py --work-dir 新目录`。几何测试自建隔离临时目录，其余保留结果 JSON。测试之间不共用输出目录，不通过重跑覆盖失败证据。

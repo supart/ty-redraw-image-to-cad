@@ -123,7 +123,9 @@ def linear_association(dim):
     return result
 
 
-def audit(path, *, tolerance=1e-6, short_threshold=1.0, checks=None, max_poly_segments=1000, linear_associations=False):
+def audit(path, *, tolerance=1e-6, short_threshold=1.0, checks=None, max_poly_segments=1000,
+          linear_associations=False, curve_checks=False, curve_max_primitives=20000,
+          curve_max_pairs=200000, curve_max_findings=2000):
     tolerance = positive(tolerance, "tolerance")
     short_threshold = positive(short_threshold, "short_threshold")
     if short_threshold < tolerance:
@@ -262,7 +264,8 @@ def audit(path, *, tolerance=1e-6, short_threshold=1.0, checks=None, max_poly_se
                             raise ValueError("nonfinite bulge")
                         lengths.append(chord if not bulge else chord * (1 + bulge * bulge) / abs(bulge) * abs(math.atan(bulge)))
                     if any(p[2] for p in points):
-                        skipped["curved_polyline_self_intersection_and_duplicates"] += 1
+                        if not curve_checks:
+                            skipped["curved_polyline_self_intersection_and_duplicates"] += 1
                     elif len(seq) > max_poly_segments:
                         skipped["polyline_over_segment_budget"] += 1
                     else:
@@ -352,6 +355,13 @@ def audit(path, *, tolerance=1e-6, short_threshold=1.0, checks=None, max_poly_se
             flag("dimension_unit_mismatch", row["scope"], expected_handle=handle)
         elif abs(row["measurement"] - expected) > limit:
             flag("dimension_mismatch", row["scope"], expected_handle=handle, expected=expected, actual=row["measurement"], tolerance=limit)
+    curves = None
+    if curve_checks:
+        from site_curve_audit import audit_curves
+        curves = audit_curves(doc, tolerance=tolerance, max_primitives=curve_max_primitives,
+                              max_pairs=curve_max_pairs, max_findings=curve_max_findings)
+        findings.extend(curves["findings"])
+        skipped.update({f"curve_checks:{k}": v for k, v in curves["skipped_checks"].items()})
     # ezdxf audit can repair its in-memory document. It is intentionally never saved.
     structural = doc.audit()
     if structural.errors or structural.fixes:
@@ -371,6 +381,14 @@ def audit(path, *, tolerance=1e-6, short_threshold=1.0, checks=None, max_poly_se
         "native_acceptance": "not_performed", "source_coverage": "not_verified",
         "limits": ["Duplicates use quantized same-scope same-layer keys; partial overlap and bucket-boundary near-duplicates require separate checks.", "Block definitions are inspected, not transformed instances; anonymous dimension display geometry is excluded.", "Self-intersection is limited to straight LWPOLYLINE within the segment budget; HATCH, bulges, splines and other reported types need separate inspection.", "Closed flag and entity counts do not prove semantic boundaries, aperture clearance or complete source coverage."],
     }
+    if curves is not None:
+        report["curve_checks"] = curves
+        report["limits"] = [
+            "Ordinary duplicate keys remain quantized and same-layer. Optional analytic curve candidates are separately listed.",
+            "Optional curve checks support horizontal coplanar LINE/ARC/CIRCLE/LWPOLYLINE within explicit budgets, with skips reported.",
+            "Block definitions are inspected, not transformed instances. Source semantics, coverage and native acceptance remain unverified.",
+            "Shared endpoints and tangent contacts are counted. Intersections and overlaps are review candidates, including across layers.",
+        ]
     if linear_associations:
         items = [row["association"] for row in dimensions if "association" in row]
         resolved = sum(item["status"] == "two_paths_resolved" for item in items)
@@ -387,12 +405,19 @@ def main():
     parser.add_argument("--short-threshold", type=float, default=1.0)
     parser.add_argument("--linear-associations", action="store_true",
                         help="check both geometry reference paths of model-space linear/aligned dimensions")
+    parser.add_argument("--curve-checks", action="store_true",
+                        help="add bounded analytic overlap/intersection candidates for horizontal coplanar 2D geometry")
+    parser.add_argument("--curve-max-primitives", type=int, default=20000)
+    parser.add_argument("--curve-max-pairs", type=int, default=200000)
+    parser.add_argument("--curve-max-findings", type=int, default=2000)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     try:
         checks = json.loads(args.checks.read_text(encoding="utf-8-sig")) if args.checks else None
         report = audit(args.dxf, tolerance=args.tolerance, short_threshold=args.short_threshold,
-                       checks=checks, linear_associations=args.linear_associations)
+                       checks=checks, linear_associations=args.linear_associations, curve_checks=args.curve_checks,
+                       curve_max_primitives=args.curve_max_primitives, curve_max_pairs=args.curve_max_pairs,
+                       curve_max_findings=args.curve_max_findings)
         if args.out:
             write_json_new(args.out, report)
         print(json.dumps(report, ensure_ascii=False, allow_nan=False))

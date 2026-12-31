@@ -70,7 +70,16 @@ def plan(manifest_path, destination):
         if status == "checked_redraw" and (issues or any(checks[k] != "checked" for k in check_names)):
             raise ValueError("checked_redraw requires all checks and no unresolved issues")
         reviews.append({"id": ident, "building": building, "title": title, "version": version, "status": status, "checks": checks, "unresolved": issues})
-        roles = set()
+        allowed_roles = {"dwg", "dxf", "pdf", "audit", "overlay", "detail"}
+        required_roles = sheet.get("required_roles", [])
+        overlay_formats = sheet.get("required_overlay_formats", [])
+        if (not isinstance(required_roles, list)
+                or any(not isinstance(r, str) or r not in allowed_roles for r in required_roles)):
+            raise ValueError("required_roles must be an array of supported roles")
+        if (not isinstance(overlay_formats, list)
+                or any(f not in ("png", "pdf") for f in overlay_formats)):
+            raise ValueError("required_overlay_formats must contain png or pdf")
+        roles, present_overlay_formats = set(), set()
         stem = "_".join((building, ident, title, version))
         assets = sheet.get("files", [])
         if not isinstance(assets, list):
@@ -79,7 +88,7 @@ def plan(manifest_path, destination):
             if not isinstance(asset, dict):
                 raise ValueError("each file must be an object")
             role = asset["role"]
-            if role not in ("dwg", "dxf", "pdf", "audit"):
+            if role not in allowed_roles:
                 raise ValueError(f"unsupported file role: {role}")
             source = Path(asset["path"])
             if not source.is_absolute():
@@ -91,14 +100,21 @@ def plan(manifest_path, destination):
                 raise ValueError(f"same source reused for multiple delivery entries: {source}")
             source_files.add(source)
             suffix = source.suffix.lower()
-            if role != "audit" and suffix != "." + role:
+            if role in ("dwg", "dxf", "pdf") and suffix != "." + role:
                 raise ValueError(f"role/extension mismatch: {source}")
+            if role == "overlay" and suffix not in (".png", ".pdf"):
+                raise ValueError(f"overlay must be PNG or PDF: {source}")
+            if role == "detail" and suffix != ".pdf":
+                raise ValueError(f"detail must be PDF: {source}")
             if role == "audit" and suffix not in (".json", ".csv", ".md", ".txt", ".tsv", ".png", ".log", ".pdf"):
                 raise ValueError(f"unsupported audit attachment: {source}")
             with source.open("rb") as stream:
                 header = stream.read(1024)
-            if role == "pdf" and b"%PDF-" not in header:
+            if (role in ("pdf", "overlay", "detail") and suffix == ".pdf"
+                    and b"%PDF-" not in header):
                 raise ValueError(f"PDF header missing: {source}")
+            if role == "overlay" and suffix == ".png" and not header.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError(f"PNG header missing: {source}")
             if role == "dwg" and not re.match(rb"AC10\d{2}", header):
                 raise ValueError(f"DWG header missing: {source}")
             if role == "dxf" and not (header.startswith(b"AutoCAD Binary DXF") or b"SECTION" in header):
@@ -109,7 +125,8 @@ def plan(manifest_path, destination):
             actual = sha256(source)
             if actual != expected.lower():
                 raise ValueError(f"hash mismatch: {source}")
-            variant = "_" + name_part(asset["variant"]) if "variant" in asset else ""
+            variant = ("_" + name_part(asset["variant"]) if "variant" in asset
+                       else ("_" + role if role in ("overlay", "detail") else ""))
             filename = name_part(stem + variant + suffix)
             relative = (Path("_audit") / ident / filename) if role == "audit" else Path(filename)
             key = relative.as_posix().casefold()
@@ -119,9 +136,15 @@ def plan(manifest_path, destination):
                 raise ValueError("delivery filename is too long; shorten sheet title/id")
             names.add(key)
             roles.add(role)
+            if role == "overlay":
+                present_overlay_formats.add(suffix[1:])
             entries.append({"sheet_id": ident, "role": role, "source": str(source), "destination": relative.as_posix(), "sha256": actual, "bytes": source.stat().st_size})
         if "pdf" not in roles or not ({"dwg", "dxf"} & roles):
             raise ValueError(f"sheet {ident} must have at least one CAD and one PDF")
+        if set(required_roles) - roles:
+            raise ValueError(f"sheet {ident} missing required roles: {sorted(set(required_roles)-roles)}")
+        if set(overlay_formats) - present_overlay_formats:
+            raise ValueError(f"sheet {ident} missing overlay formats: {sorted(set(overlay_formats)-present_overlay_formats)}")
     return {"schema_version": 1, "mode": "preflight_only", "project": project, "manifest": str(manifest_path), "manifest_sha256": sha256(manifest_path), "destination": str(dest), "sheets": reviews, "files": entries,
             "limits": "Checks are caller-recorded evidence states. This packager verifies files/hashes/pairing, not drawing content, native opening or engineering accuracy."}
 
